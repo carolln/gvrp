@@ -21,7 +21,8 @@ struct Location {
     std::string id;
     char type;
     double x, y;
-    double longitude, latitude;
+    double longitude = 0.0;
+    double latitude = 0.0;
 };
 
 double toRadians(double degrees) {
@@ -34,15 +35,16 @@ double toDegrees(double radians) {
 
 void convertToGeo(
     Location& loc,
-    double depotLon,
-    double depotLat
+    const Location& depot
 ) {
-    double lat0 = toRadians(depotLat);
-    double lon0 = toRadians(depotLon);
+    double depotLat = toRadians(depot.latitude);
+    double depotLon = toRadians(depot.longitude);
 
-    double lat = lat0 + loc.y / EARTH_RADIUS;
-    double lon = lon0 + loc.x /
-        (EARTH_RADIUS * std::cos(lat0));
+    double lat = depotLat + (loc.y - depot.y) / EARTH_RADIUS;
+
+    double lon = depotLon +
+        (loc.x - depot.x) /
+        (EARTH_RADIUS * std::cos(depotLat));
 
     loc.latitude = toDegrees(lat);
     loc.longitude = toDegrees(lon);
@@ -55,31 +57,47 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    // Original depot geographic coordinates
-    constexpr double DEPOT_LON = -77.49439265;
-    constexpr double DEPOT_LAT = 37.60851245;
-
     std::ifstream input(argv[1]);
-
-    if (!input) {
-        std::cerr << "Could not open input file\n";
-        return 1;
-    }
-
     std::ofstream output(argv[2]);
 
-    if (!output) {
-        std::cerr << "Could not create output file\n";
+    if (!input || !output) {
+        std::cerr << "Error opening files\n";
         return 1;
     }
 
     std::vector<Location> locations;
     std::string line;
 
+    double depotLon, depotLat;
+
+    // Read depot line separately.
+    std::getline(input, line); // Header
+    std::getline(input, line); // Depot
+
+    {
+        std::istringstream iss(line);
+
+        Location depot;
+        std::string separator;
+
+        // Format: D d 0, 0 -77.49439265 37.60851245
+        if (!(iss >> depot.id >> depot.type
+                  >> depot.x >> separator >> depot.y
+                  >> depot.longitude >> depot.latitude)) {
+            std::cerr << "Invalid depot line\n";
+            return 1;
+        }
+
+        depotLon = depot.longitude;
+        depotLat = depot.latitude;
+
+        locations.push_back(depot);
+    }
+
+    // Read remaining locations.
     while (std::getline(input, line)) {
-        // Skip empty lines and the header
-        if (line.empty() || line.find("ID") == 0)
-            continue;
+        if (line.empty() || line.find("Q ") == 0)
+            break;
 
         std::istringstream iss(line);
 
@@ -88,14 +106,21 @@ int main(int argc, char* argv[]) {
         if (!(iss >> loc.id >> loc.type >> loc.x >> loc.y))
             continue;
 
-        convertToGeo(loc, DEPOT_LON, DEPOT_LAT);
-
         locations.push_back(loc);
     }
 
-    // Write output
-    output << "ID\tType\tLongitude\tLatitude\n";
+    // Convert all locations using the original depot.
+    const Location depot = locations[0];
 
+    for (auto& loc : locations) {
+        if (loc.id == depot.id)
+            continue;
+
+        convertToGeo(loc, depot);
+    }
+
+    // Output geographic dataset.
+    output << "ID\tType\tLongitude\tLatitude\n";
     output << std::fixed << std::setprecision(8);
 
     for (const auto& loc : locations) {
@@ -105,14 +130,14 @@ int main(int argc, char* argv[]) {
                << loc.latitude << '\n';
     }
 
-    // Preserve VRP parameters
-    output << "\n\n"
+    // VRP parameters.
+    output << "\n"
            << "Q Vehicle fuel tank capacity /60/\n"
            << "r fuel consumption rate /0.2/\n"
            << "TL TourLength /11/\n"
            << "v average Velocity /40/\n"
            << "m numVeh /3/\n";
 
-    std::cout << "Successfully converted "
-              << locations.size() << " locations.\n";
+    std::cout << "Converted " << locations.size()
+              << " locations successfully.\n";
 }
