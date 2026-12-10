@@ -53,16 +53,18 @@ Instance read_instance() {
   return inst;
 }
 
-void print_solution(const Instance &inst, const Solution &sol) {
+void print_solution(const Instance &inst, const Solution &sol, std::chrono::steady_clock::time_point begin) {
   int carro = 0;
   Evaluation eval = evaluate_func(inst, sol);
+  std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
 
   cout << "factivel=" << (eval.feasible ? "sim" : "nao")
        << " | score=" << eval.score << " | distancia=" << eval.total_distance
        << " | p2(combustivel)=" << eval.fuel_penalty
        << " | p3(distancia)=" << eval.distance_penalty
        << " | rotas=" << sol.routes.size()
-       << " | clientes sem rota=" << sol.unserved.size() << "\n";
+       << " | clientes sem rota=" << sol.unserved.size()
+       << " | tempo total=" << std::chrono::duration_cast<std::chrono::milliseconds> (end - begin).count() << "\n";
 
   for (int i = 0; i < (int)sol.routes.size(); i++) {
     carro++;
@@ -85,6 +87,8 @@ void print_solution(const Instance &inst, const Solution &sol) {
 }
 
 signed main(int argc, char **argv) {
+
+  std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
   Instance instance = read_instance();
 
   int numero_iteracoes = 50;
@@ -98,7 +102,7 @@ signed main(int argc, char **argv) {
     cout << "Usando parametros padrão\nComo usar: ./vns [numero de iterações] "
             "[k maximo] < [arquivo da instancia]\n";
   }
-  print_solution(instance, vns(instance, numero_iteracoes, kmax));
+  print_solution(instance, vns(instance, numero_iteracoes, kmax), begin);
 
   return 0;
 }
