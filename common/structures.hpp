@@ -61,3 +61,4 @@ struct Instance{
   double max_distance;
   int n;
 };
+

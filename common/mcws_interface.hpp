@@ -2,6 +2,8 @@
 #include <vector>
 #include "structures.hpp"
 
+double calculateEuclideanDistance(node node1, node node2);
+
 struct Solution {
   vector<deque<int>> routes;
   vector<int> unserved;

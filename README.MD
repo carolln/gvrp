@@ -12,3 +12,9 @@ execute the file with
 ```bash
 ./mcws < instances/put_instance_name_here.txt
 ```
+# Como rodar o vns
+
+
+```bash
+g++ metaheuristic.cpp common/mcws_interface.cpp vns.cpp -o vns
+```
